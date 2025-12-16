@@ -69,18 +69,23 @@ namespace ConsoleApp1
 
         public double CalculateParkingDuration()
         {
-            TimeSpan duration = exitTime - entryTime;
-            return duration.TotalHours;
+            DateTime actualExit = exitTime != default(DateTime) ? exitTime : DateTime.Now;
+            TimeSpan duration = actualExit - entryTime;
+            return duration.TotalHours > 0 ? duration.TotalHours : 0;
         }
 
         public double CalculateParkingFee() => CalculateParkingDuration() * vehicle.GetHourlyRate();
 
         public void DisplayTicketInfo()
         {
+            DateTime actualExit = exitTime != default(DateTime) ? exitTime : DateTime.Now;
+            TimeSpan duration = actualExit - entryTime;
+            int hours = (int)duration.TotalHours;
+            int minutes = duration.Minutes;
             Console.WriteLine($"Parking Ticket Details for {vehicle.GetPlateNumber()} ({vehicle.GetVehicleType()}):");
             Console.WriteLine($"Entry Time: {entryTime}");
-            Console.WriteLine($"Exit Time: {exitTime}");
-            Console.WriteLine($"Parking Duration: {CalculateParkingDuration()} hours");
+            Console.WriteLine($"Exit Time: {actualExit}");
+            Console.WriteLine($"Parking Duration: {hours} hours {minutes} minutes");
             Console.WriteLine($"Parking Fee: {CalculateParkingFee():C2}");
         }
 
@@ -147,9 +152,13 @@ namespace ConsoleApp1
         public void SetSlotExtraFee(double extraFee) => this.extraFee = extraFee;
 
         public string GetSlotType() => slotType;
+
+        public bool IsOccupiedBy(string plateNumber)
+        {
+            return isOccupied && assignedVehicle != null && assignedVehicle.GetPlateNumber() == plateNumber;
+        }
     }
 
-    // Regular Slot Class
     public class RegularSlot : ParkingSlot
     {
         public RegularSlot(int slotNumber) : base(slotNumber, "Regular") { }
@@ -249,6 +258,16 @@ namespace ConsoleApp1
             {
                 ticket.SetExitTime(DateTime.Now);
                 ticket.DisplayTicketInfo();
+
+                foreach (var slot in parkingSlots)
+                {
+                    if (slot.IsOccupiedBy(plateNumber))
+                    {
+                        slot.RemoveVehicle();
+                        break;
+                    }
+                }
+
                 parkedVehicles.RemoveAll(v => v.GetPlateNumber() == plateNumber);
             }
             else
@@ -386,12 +405,6 @@ namespace ConsoleApp1
             Console.WriteLine("Enter Vehicle Plate Number:");
             string plateNumber = Console.ReadLine();
 
-            Console.WriteLine("Choose Parking Slot Type:");
-            Console.WriteLine("1. Regular Slot");
-            Console.WriteLine("2. VIP Slot");
-            Console.WriteLine("3. Electric Slot");
-            string slotChoice = Console.ReadLine();
-
             Vehicle vehicle = null;
             if (typeChoice == "1") vehicle = new Car(plateNumber, 15);
             else if (typeChoice == "2") vehicle = new Motorcycle(plateNumber, 10);
@@ -399,16 +412,7 @@ namespace ConsoleApp1
 
             if (vehicle != null)
             {
-                ParkingSlot slot = null;
-                if (slotChoice == "1") slot = new RegularSlot(1);
-                else if (slotChoice == "2") slot = new VIPSlot(2);
-                else if (slotChoice == "3") slot = new ElectricSlot(3);
-
-                if (slot != null)
-                {
-                    AddSlot(slot);
-                    ParkVehicle(vehicle);
-                }
+                ParkVehicle(vehicle);
             }
             else
             {
